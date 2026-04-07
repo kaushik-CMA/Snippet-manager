@@ -27,7 +27,7 @@ import { normalizeImportData } from "./import.js";
 export function initUIEvents() {
   document.addEventListener("click", onClick);
   document.addEventListener("keydown", onKeyDown);
-  document.addEventListener("paste",handlePaste);
+  document.addEventListener("paste", handlePaste);
   document.getElementById("import-input").addEventListener("change", handleImportFile);
 }
 /* =========================  
@@ -35,8 +35,10 @@ export function initUIEvents() {
 ========================= */
 
 function onClick(event) {
+  const target = event.target;
 
-  const actionEl = event.target.closest("[data-action]");
+  {// list-item click handler block
+    const actionEl = target.closest("[data-action]");
     if (actionEl) {
       const item = actionEl.closest(".list-item");
 
@@ -50,7 +52,7 @@ function onClick(event) {
             type: type === "folder" ? "DELETE_FOLDER" : "DELETE_FILE",
             payload: { folderId: id, fileId: id }
           });
-      
+
           break;
 
         case "export":
@@ -59,23 +61,24 @@ function onClick(event) {
             payload: { folderId: id }
           });
           break;
-        
-          case "rename" :
-            dispatch({ type: "OPEN_RENAME_MODAL",
-              payload:{
-                id: id,
-                type: type
-              }
-             });
-            break;
-  
+
+        case "rename":
+          dispatch({
+            type: "OPEN_RENAME_MODAL",
+            payload: {
+              id: id,
+              type: type
+            }
+          });
+          break;
+
 
       }
 
       return; // prevent selection click
-}
+    }
+  }
 
-  const target = event.target;
 
   // ---- Breadcrumb navigation ----
   const crumb = target.closest("#breadcrumb-bar [data-folder-id]");
@@ -100,8 +103,13 @@ function onClick(event) {
         id: item.dataset.id
       }
     });
-  
-    return;
+
+    if (item.dataset.type !== "file") {
+      dispatch({
+        type: "OPEN_ACTIVE_ITEM"
+      })
+    };
+
   }
 
   if (target.id === "content-edit") {
@@ -130,7 +138,7 @@ function onClick(event) {
       payload: { name }
     });
   }
-          
+
   if (target.id === "action-new-file") {
     dispatch({ type: "OPEN_NEW_FILE_MODAL" });
     return;
@@ -145,8 +153,8 @@ function onClick(event) {
     document.getElementById("import-input").click();
     return;
   }
-  
-  
+
+
   if (target.id === "content-copy") {
     dispatch({ type: "CONTENT_COPY" });
     return;
@@ -179,9 +187,27 @@ function onKeyDown(event) {
 }
 
 /* =========================
+   double click
+========================= */
+
+// function ondblClick(event) {
+
+//   const item = event.target.closest(".item-label")
+
+//   if (item) {
+
+//     dispatch({
+//       type: "OPEN_ACTIVE_ITEM"
+//     });
+//   }
+
+// }
+
+
+/* =========================
    Paste Handling
 ========================= */
-function handlePaste(e){
+function handlePaste(e) {
   dispatch({
     type: "PASTE_CLIPBOARD",
     payload: { event: e }
@@ -191,13 +217,13 @@ function handlePaste(e){
 // import file handling
 function handleImportFile(event) {
 
-  
+
   const file = event.target.files[0];
   if (!file) return;
 
   const reader = new FileReader();
 
- reader.onload = () => {
+  reader.onload = () => {
     const raw = JSON.parse(reader.result);
     const data = normalizeImportData(raw);
 

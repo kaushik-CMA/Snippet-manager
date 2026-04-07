@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,6 +9,7 @@
   <!-- Styles will be added later -->
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
 
   <!-- A: Header -->
@@ -19,12 +21,7 @@
 
     <!-- A2: Global Search (Non-MVP placeholder) -->
     <div id="header-right">
-      <input
-        type="search"
-        id="global-search"
-        placeholder="Search ( / )"
-        disabled
-      />
+      <input type="search" id="global-search" placeholder="Search ( / )" disabled />
       <!-- Search popup will be injected here later -->
     </div>
   </header>
@@ -43,7 +40,7 @@
     <button id="nav-forward" class="icon-btn" title="Forward (Alt+→)" data-shortcut="ALT + RIGHT">
       →
     </button>
-    <button type="button" id="action-new-folder"  data-shortcut="ALT + SHIFT + N"> Folder</button>
+    <button type="button" id="action-new-folder" data-shortcut="ALT + SHIFT + N"> Folder</button>
     <button type="button" id="action-new-file" data-shortcut="ALT + N">+ File</button>
     <button type="button" id="action-import">Import</button>
     <input type="file" id="import-input" accept=".json" hidden />
@@ -67,7 +64,7 @@
 
     <!-- F: Content Panel -->
     <section id="panel-content" aria-label="Content">
-      
+
       <!-- F Action Bar -->
       <div id="content-actions">
         <button type="button" id="content-edit" data-shortcut="ENTER">
@@ -80,11 +77,11 @@
         </button>
 
         <button type="button" id="content-attachment" disabled>
-            <span class="underline">A</span>ttach
+          <span class="underline">A</span>ttach
         </button>
 
       </div>
-+
+      +
       <!-- F Content Body -->
       <div id="content-body">
         <!-- Rendered text/table blocks go here -->
@@ -95,18 +92,18 @@
 
   <!-- create file/folder modal container -->
   <div id="modal-overlay" class="hidden">
-      <div id="modal-box">
+    <div id="modal-box">
 
-        <h2 id="modal-title"></h2>
+      <h2 id="modal-title"></h2>
 
-        <div id="modal-body"></div>
+      <div id="modal-body"></div>
 
-        <div class="modal-actions">
-          <button id="modal-cancel">Cancel</button>
-          <button id="modal-save">Save</button>
-        </div>
-
+      <div class="modal-actions">
+        <button id="modal-cancel">Cancel</button>
+        <button id="modal-save">Save</button>
       </div>
+
+    </div>
   </div>
   <div id="toast-container"></div>
   <div id="tooltip" class="tooltip hidden"></div>
@@ -120,4 +117,5 @@
   <!-- Scripts will be added later -->
   <script type="module" src="app.js"></script>
 </body>
+
 </html>

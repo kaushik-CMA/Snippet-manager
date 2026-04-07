@@ -25,7 +25,7 @@ body {
   --footer-height: 28px;
 
   --list-panel-min-width: 180px;
-  --divider-width: 6px;
+  --divider-width: 30px;
 
   --space-xs: 4px;
   --space-sm: 8px;
@@ -109,6 +109,7 @@ body {
 }
 
 .list-item {
+  user-select: none;
   display: flex;
   flex-direction: column;
   padding: 8px 10px;
@@ -187,7 +188,7 @@ body {
 #divider {
   width: var(--divider-width);
   cursor: col-resize;
-  background: transparent;
+  background: grey;
 }
 
 /* F: Content Panel */

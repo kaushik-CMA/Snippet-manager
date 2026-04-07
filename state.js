@@ -363,7 +363,7 @@ export function updateFileContent(state, { fileId, content }) {
 
 // rename reducers
 export function renameFile(state, { fileId, title, description }) {
-  log("renameFile is triggered");
+
   const file = state.files[fileId];
 
   const updated = {
@@ -382,7 +382,7 @@ export function renameFile(state, { fileId, title, description }) {
 }
 
 export function renameFolder(state, { folderId, name }) {
-  log("renameFolder is triggered");
+  
   const folder = state.folders[folderId];
 
   const updated = {

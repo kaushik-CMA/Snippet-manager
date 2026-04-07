@@ -75,6 +75,7 @@ function navigateWithAutoSelect(currentState, folderId) {
   return tempState;
   
 }
+
 // export data function
 function downloadJSON(data, filename) {
   const blob = new Blob(
@@ -213,6 +214,7 @@ export function dispatch(action) {
 
     case "ACTIVATE_ACTIVE_ITEM": {
       const active = state.navigation.activeItem;
+
       if (!active) break;
 
       if (active.type === "folder") {
@@ -224,13 +226,13 @@ export function dispatch(action) {
 
     case "RENAME_FILE":
       nextState = renameFile(state, action.payload);
-      log("rename file triggered");
+      
       showToast("renamed");
       break;
 
     case "RENAME_FOLDER":
       nextState = renameFolder(state, action.payload);
-      log("rename folder triggered");
+    
       showToast("renamed");
       break;
       
@@ -303,24 +305,14 @@ export function dispatch(action) {
     case "OPEN_ACTIVE_ITEM": {
       const active = state.navigation.activeItem;
 
-      if (!active) return;
+      if (!active || active.type === "file") return;
 
-      // open folder
-      if (active.type === "folder") {
+
         state = navigateToFolder(state, { folderId: active.id });
         render(state);
         persistState(state);
         return;
-      }
-
-      // open file → edit content
-      if (active.type === "file") {
-        openModal(
-          MODALS.editContent(state.files[active.id]),
-          dispatch
-        );
-        return;
-      }
+      
     }
 
     case "MOVE_SELECTION": {
@@ -328,6 +320,7 @@ export function dispatch(action) {
       if (!items.length) return;
 
       const active = state.navigation.activeItem;
+      log(active);
       const dir = action.payload.direction;
 
       let index = items.findIndex(

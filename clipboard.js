@@ -66,7 +66,6 @@ export async function copyBlocks(blocks) {
     htmlParts.join("") +
     "</body></html>";
 
-    log(html);
 
   await navigator.clipboard.write([
     new ClipboardItem({
