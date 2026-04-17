@@ -67,7 +67,7 @@ if (e.altKey && key === "n") {
   }
 
   // EDIT CONTENT
-  if (e.altKey && e.key === "e") {
+  if (e.shiftKey && e.key === "e") {
     dispatch({ type: "UPDATE_FILE_CONTENT" });
   }
 

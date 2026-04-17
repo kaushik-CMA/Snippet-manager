@@ -184,6 +184,10 @@ body {
   max-height: 60px;
 }
 
+.list-item.cut {
+  opacity: 0.5;
+}
+
 /* D: Resize Handle */
 #divider {
   width: var(--divider-width);

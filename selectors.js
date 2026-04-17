@@ -1,29 +1,7 @@
-/**
- * SELECTOR LAYER
- *
- * Responsible for deriving render-ready data from raw state.
- *
- * Rules:
- * - Pure functions only
- * - No mutation
- * - No DOM access
- * - No dispatch
- * - No persistence
- *
- * Selectors may:
- *   - Filter
- *   - Combine entities
- *   - Sort
- *   - Normalize shapes
- *
- * Selectors must NOT:
- *   - Change state
- *   - Enforce business decisions
- *   - Trigger navigation
- *
- * State is canonical.
- * Selectors interpret state for presentation.
- */
+
+
+import { setActiveItem } from "./state.js";
+import { log } from "./debug.js";
 
 
 
@@ -72,6 +50,41 @@ export function selectCurrentFolderItems(state) {
 
   return [...folders, ...files].sort(sortByOrderIndex
   );
+}
+
+//before rendering ensure there is active item
+export function ensureActiveItem(state, items) {
+  const active = state.navigation.activeItem;
+
+  if (!items.length) {
+    return {
+      ...state,
+      navigation: {
+        ...state.navigation,
+        activeItem: null
+      }
+    };
+  }
+
+  // no active -> set first
+  if (!active) {
+    return setActiveItem(state, {
+      id: items[0].id,
+      type: items[0].type
+    })
+  }
+
+  // active not found -> reset
+  const exist = items.some(i => i.id === active.id && i.type === active.type);
+
+  if (!exist) {
+    return setActiveItem(state, {
+      id: items[0].id,
+      type: items[0].type
+    })
+  }
+
+  return state;
 }
 
 
@@ -132,16 +145,6 @@ export function selectActiveItem(state) {
   return state.navigation.activeItem;
 }
 
-//set active file
-// export function setActiveFile(state, { fileId }) {
-//   return {
-//     ...state,
-//     navigation: {
-//       ...state.navigation,
-//       activeItem: {type, id}
-//     }
-//   };
-// }
 
 
 //select folders exist? (useful for navigation/import edge cases)
@@ -159,4 +162,40 @@ export function selectIsFolderEmpty(state, folderId) {
     .some(file => file.folderId === folderId);
 
   return !hasSubfolders && !hasFiles;
+}
+
+function updateNavigation(state, updates) {
+  return {
+    ...state,
+    navigation: {
+      ...state.navigation,
+      ...updates
+    }
+  };
+}
+
+export function navigateParent(state) {
+  const currentId = state.navigation.currentFolderId;
+
+  if (!currentId) return state;
+
+  const parentId = state.folders[currentId]?.parentId ?? null;
+
+  return updateNavigation(state, {
+    currentFolderId: parentId,
+    activeItem: null,
+    lastVisitedChild: currentId
+  })
+}
+
+export function navigateForward(state) {
+  const child = state.navigation.lastVisitedChild;
+
+  if (!child) return state;
+
+  return updateNavigation(state, {
+    currentFolderId: child,
+    activeItem: null,
+    lastVisitedChild: null
+  })
 }

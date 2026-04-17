@@ -156,12 +156,25 @@ function renderListPanel(state) {
     del.dataset.action = "delete";
     del.dataset.shortcut = "DELETE";
     actions.appendChild(del);
+    
+
+    const cut = document.createElement("span");
+    cut.textContent = "✂️";
+    cut.dataset.action = "cut";
+    cut.dataset.shortcut = "CTRL + X";
+    actions.appendChild(cut);
+  
 
     if (item.type === "folder") {
       const exp = document.createElement("span");
       exp.textContent = "⤓";
       exp.dataset.action = "export";
       actions.appendChild(exp);
+    }
+
+    const clip = state.clipboard;
+    if( clip && clip.item.id === item.id && clip.item.type === item.type){
+      el.classList.add("cut");
     }
 
     el.appendChild(actions);
@@ -258,4 +271,29 @@ export function scrollActiveIntoView() {
       block: "nearest"
     });
   }
+}
+
+export function renderClipboard(state){
+
+  const el = document.querySelector("#action-clipboard");
+
+  el.innerHTML= "";
+
+  if(!state.clipboard) return;
+
+  const { id, type} = state.clipboard.item;
+
+  const label = type === "folder"? state.folders[id]?.name: state.files[id]?.title;
+
+  const text = document.createElement("span");
+  text.textContent = `📋 ${label}`;
+
+
+  const pasteBtn = document.createElement("button");
+  pasteBtn.id = "action-paste";
+  pasteBtn.textContent = "Paste";
+
+  el.appendChild(text);
+  el.appendChild(pasteBtn);
+  
 }

@@ -1,21 +1,5 @@
 /**
  * COORDINATOR LAYER (Application Core)
- *
- * Responsibilities:
- * - Owns canonical application state
- * - Interprets dispatched actions
- * - Applies pure mutations
- * - Triggers persistence
- * - Triggers render
- *
- * Rules:
- * - Only this file may replace `state`
- * - Only this file calls render()
- * - Only this file writes to localStorage
- * - No DOM logic here
- * - No selector-heavy logic beyond orchestration
- *
- * State transitions remain pure in state.js.
  */
 
 import {
@@ -31,30 +15,31 @@ import {
   renameFile,
   renameFolder,
   replaceState,
-  appendBlock 
+  appendBlock,
+  cutItem,
+  moveItem,
+  clearClipboard,
+  isFolderDescendent
 } from "./state.js";
 
 import { initUIEvents } from "./ui-event.js";
-import { render,scrollActiveIntoView } from "./render.js";
-import { selectCurrentFolderItems } from "./selectors.js";
+import { render, scrollActiveIntoView, renderClipboard } from "./render.js";
+import { selectCurrentFolderItems, navigateForward, navigateParent, ensureActiveItem } from "./selectors.js";
 import { log } from "./debug.js";
-import { mergeFolderImport } from "./import.js";
 import { initResizer } from "./resizer.js";
 import { openModal, MODALS } from "./modal.js";
 import { showToast } from "./toast-tooltip.js";
 import { initTooltips } from "./toast-tooltip.js";
-import { exportAll } from "./export.js";
-import { parseClipboard,copyBlocks } from "./clipboard.js";
+import { buildExportFolder, exportAll } from "./export.js";
+import { parseClipboard, copyBlocks } from "./clipboard.js";
 import { initKeyboard } from "./keyboard.js";
+import { validateState } from "./validate.js";
+import { downloadJSON } from "./utils.js";
+import {buildImportState} from "./import.js";
 
 initKeyboard();// keyboard shortcuts
 initTooltips();// display keyboard shortcuts on display
-/**
- * Canonical application state.
- *
- * Must only be mutated by replacing reference,
- * never by direct property modification.
- */
+
 let state = loadState() || createInitialState();
 
 
@@ -71,28 +56,10 @@ function navigateWithAutoSelect(currentState, folderId) {
       id: items[0].id
     });
   }
-  
+
   return tempState;
-  
+
 }
-
-// export data function
-function downloadJSON(data, filename) {
-  const blob = new Blob(
-    [JSON.stringify(data, null, 2)],
-    { type: "application/json" }
-  );
-
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-
-  URL.revokeObjectURL(url);
-}
-
 
 /**
  * Central action interpreter.
@@ -128,7 +95,7 @@ export function dispatch(action) {
       });
       showToast("file created");
       break;
-     
+
     case "DELETE_ITEM": {
 
       let id, type;
@@ -136,7 +103,7 @@ export function dispatch(action) {
       // If payload exists (mouse click)
       if (action.payload) {
         ({ id, type } = action.payload);
-      } 
+      }
       // Otherwise use active item (keyboard)
       else {
         const active = state.navigation.activeItem;
@@ -149,20 +116,14 @@ export function dispatch(action) {
 
       undoSnapshot = state;
 
-      if (type === "file") {
-        state = deleteFile(state, { fileId: id });
-      }
+      dispatch({
+        type: type === "folder" ? "DELETE_FOLDER" : "DELETE_FILE",
+        payload: { folderId: id, fileId: id }
+      });
 
-      if (type === "folder") {
-        state = deleteFolder(state, { folderId: id });
-      }
 
-      render(state);
-      persistState(state);
-      showToast("Deleted ✔️");
-
-      return;
-    }  
+      break;
+    }
 
     case "DELETE_FILE": {
       undoSnapshot = state;
@@ -204,7 +165,7 @@ export function dispatch(action) {
       break;
 
     case "NAVIGATE_FOLDER": {
-      nextState = navigateWithAutoSelect(state,action.payload.folderId);
+      nextState = navigateWithAutoSelect(state, action.payload.folderId);
       break;
     }
 
@@ -212,54 +173,28 @@ export function dispatch(action) {
       nextState = setActiveItem(state, action.payload);
       break;
 
-    case "ACTIVATE_ACTIVE_ITEM": {
-      const active = state.navigation.activeItem;
-
-      if (!active) break;
-
-      if (active.type === "folder") {
-        nextState = navigateWithAutoSelect(state,active.id);
-      }
-
-      break;
-    }
-
     case "RENAME_FILE":
       nextState = renameFile(state, action.payload);
-      
+
       showToast("renamed");
       break;
 
     case "RENAME_FOLDER":
       nextState = renameFolder(state, action.payload);
-    
+
       showToast("renamed");
       break;
-      
+
     case "EXPORT_FOLDER": {
-      const { folderId } = action.payload;
-
-      const subtree = getFolderSubtree(state, folderId);
-
-      const exportData = {
-        folders: subtree.folderIds.map(id => state.folders[id]),
-        files: subtree.fileIds.map(id => state.files[id])
-      };
-
-      const folderName = state.folders[folderId]?.name || "root";
-
-      downloadJSON(exportData, `${folderName}-export.json`);
+      const { data, fileName } = buildExportFolder(state, action.payload.folderId);
+      downloadJSON(data, fileName);
       showToast("downloaded");
-
       break;
     }
 
     case "IMPORT_DATA": {
-      if (isVaultImport(action.payload)) {
-        nextState = replaceState(action.payload);
-      } else {
-        nextState = mergeFolderImport(state, action.payload);
-      }
+      nextState = buildImportState(state, action.payload);
+      showToast("imported");
       break;
     }
 
@@ -297,22 +232,17 @@ export function dispatch(action) {
         });
       });
 
-      render(state);
-      persistState(state);
       return;
     }
 
     case "OPEN_ACTIVE_ITEM": {
+
       const active = state.navigation.activeItem;
-
       if (!active || active.type === "file") return;
+      nextState = navigateToFolder(state, { folderId: active.id });
 
+      break;
 
-        state = navigateToFolder(state, { folderId: active.id });
-        render(state);
-        persistState(state);
-        return;
-      
     }
 
     case "MOVE_SELECTION": {
@@ -320,12 +250,12 @@ export function dispatch(action) {
       if (!items.length) return;
 
       const active = state.navigation.activeItem;
-      log(active);
       const dir = action.payload.direction;
 
       let index = items.findIndex(
         item => active && item.id === active.id && item.type === active.type
       );
+
 
       // nothing active → select first
       if (index === -1) {
@@ -339,54 +269,24 @@ export function dispatch(action) {
 
       const next = items[index];
 
-      state = setActiveItem(state, {
+
+      nextState = setActiveItem(state, {
         id: next.id,
         type: next.type
       });
 
-      render(state);
       scrollActiveIntoView();
 
-      return;
+      break;
     }
 
-    case "NAVIGATE_PARENT": {
-      const currentId = state.navigation.currentFolderId;
-      if (!currentId) return;
+    case "NAVIGATE_PARENT":
+      nextState = navigateParent(state);
+      break;
 
-      const parentId = state.folders[currentId]?.parentId ?? null;
-
-      state = {
-        ...state,
-        navigation: {
-          ...state.navigation,
-          currentFolderId: parentId,
-          activeItem: null,
-          lastVisitedChild: currentId   // ⭐ remember where we came from
-        }
-      };
-
-      render(state);
-      return;
-    }
-
-    case "NAVIGATE_FORWARD": {
-      const child = state.navigation.lastVisitedChild;
-      if (!child) return;
-
-      state = {
-        ...state,
-        navigation: {
-          ...state.navigation,
-          currentFolderId: child,
-          activeItem: null,
-          lastVisitedChild: null
-        }
-      };
-
-      render(state);
-      return;
-    }
+    case "NAVIGATE_FORWARD":
+      nextState = navigateForward(state);
+      break;
 
     case "APPEND_BLOCK":
       nextState = appendBlock(state, action.payload);
@@ -407,7 +307,7 @@ export function dispatch(action) {
       if (!active) return;
 
       const { id, type } = active;
-      
+
       if (type === "file") {
         openModal(MODALS.renameFile(state.files[id]), dispatch);
       }
@@ -449,6 +349,37 @@ export function dispatch(action) {
       return;
     }
 
+    case "CUT_ITEM": {
+      const { id, type } = action.payload;
+      nextState = cutItem(state, { id, type })
+      break;
+    }
+
+    case "PASTE_ITEM": {
+
+      const clip = state.clipboard;
+      if (!clip || !clip.item) return;
+
+      const { id, type } = clip.item
+      const targetFolderId = state.navigation.currentFolderId;
+
+      // prevent self/descendent move
+      if (type === "folder") {
+        if (id === targetFolderId) return;
+
+        if (isFolderDescendent(state, id, targetFolderId)) return;
+
+        undoSnapshot = state;
+
+        nextState = moveItem(state, { id, type, targetFolderId });
+        nextState = clearClipboard;
+
+      }
+
+
+    }
+      break;
+
     case "UNDO":
       if (undoSnapshot) {
         nextState = undoSnapshot;
@@ -461,10 +392,14 @@ export function dispatch(action) {
   }
 
   if (nextState !== state) {
+    nextState = ensureActiveItem(nextState, selectCurrentFolderItems(nextState));
+    validateState(nextState);
     state = nextState;
     persistState(state);
     render(state);
+    renderClipboard(state);
   }
+
 }
 
 function persistState(state) {
@@ -474,22 +409,6 @@ function persistState(state) {
 function loadState() {
   const raw = localStorage.getItem("appState");
   return raw ? JSON.parse(raw) : null;
-}
-
-function isVaultImport(data) {
-  if (
-    !data ||
-    typeof data !== "object" ||
-    !data.folders ||
-    typeof data.folders !== "object"
-  ) {
-    return false;
-  }
-
-  const rootFolders = Object.values(data.folders)
-    .filter(f => f && f.parentId === null);
-
-  return rootFolders.length > 1;
 }
 
 
@@ -502,6 +421,8 @@ function isVaultImport(data) {
  * Must run only once.
  */
 initUIEvents();
+ensureActiveItem(state, selectCurrentFolderItems(state));
 render(state);
 initResizer();
+clearClipboard(state);
 

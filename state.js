@@ -1,22 +1,4 @@
-/**
- * STATE LAYER
- *
- * Defines the canonical shape of application state.
- * Contains pure transformation functions (mutations).
- *
- * Rules:
- * - No DOM access
- * - No side effects
- * - No persistence
- * - No rendering
- * - No event logic
- *
- * Every function:
- *   (previousState, payload) → newState
- *
- * State is immutable.
- * All transitions are deterministic.
- */
+
 
 import { log } from "./debug.js";
 
@@ -52,10 +34,10 @@ export function createInitialState() {
     attachments: {},
 
     navigation: {
-    currentFolderId: null,
-    activeItem: null,   // { type: "folder" | "file", id: string }
-    historyForward:[]
-    }
+      currentFolderId: null,
+      activeItem: null,   // { type: "folder" | "file", id: string }
+    },
+    clipboard: null
   };
 }
 
@@ -64,6 +46,7 @@ export function createInitialState() {
  * inside a given parent folder.
  *
  * Order space is shared across files and folders.
+ * algorithm --> max(files & folder .orderIndex matching parentId) + 10
  */
 export function getNextListPosition(state, parentId) {
   const folderSiblings = Object.values(state.folders)
@@ -111,8 +94,8 @@ export function createFolder(state, { parentId, name }) {
     id,
     name,
     parentId,
-    createdAt:Date.now,
-    orderIndex: getNextListPosition(state,parentId)
+    createdAt: Date.now,
+    orderIndex: getNextListPosition(state, parentId)
   };
 
   return {
@@ -142,22 +125,24 @@ export function createFolder(state, { parentId, name }) {
  *   - Modify navigation
  *   - Perform persistence
  */
-export function createFile(state, { title, description = "", content = "",folderId }) {
+export function createFile(state, { title, description = "", content = "", folderId }) {
   const id = crypto.randomUUID();
 
   const newFile = {
     id,
     folderId,
-    title:title.trim(),
+    title: title.trim(),
     description: description.trim(),
-    contentBlocks: content?[{type: "text",
-                              data: content}]
-                          :[],
+    contentBlocks: content ? [{
+      type: "text",
+      data: content
+    }]
+      : [],
     orderIndex: getNextListPosition(state, folderId),
     createdAt: Date.now()
   };
 
-  return {  
+  return {
     ...state,
     files: {
       ...state.files,
@@ -207,9 +192,6 @@ export function deleteFile(state, { fileId }) {
  *     fileIds: string[]
  *   }
  *
- * Pure function.
- * No mutation.
- * No side effects.
  */
 export function getFolderSubtree(state, rootFolderId) {
   const folderIds = [];
@@ -241,6 +223,14 @@ export function getFolderSubtree(state, rootFolderId) {
   return { folderIds, fileIds };
 }
 
+export function isFolderDescendent(state,rootId, targetId){
+  const subtree = getFolderSubtree(state, rootId);
+
+  if(!subtree || subtree.folderIds) return false;
+    
+  return  Object.keys(subtree.folderIds).includes(targetId);
+}
+
 
 
 /**
@@ -257,10 +247,6 @@ export function getFolderSubtree(state, rootFolderId) {
  * Returns:
  *   New state with subtree removed.
  *
- * Does NOT:
- *   - Modify navigation
- *   - Trigger side effects
- *   - Mutate original state
  */
 export function deleteFolder(state, { folderId }) {
   // Get all descendants including the folder itself
@@ -382,7 +368,7 @@ export function renameFile(state, { fileId, title, description }) {
 }
 
 export function renameFolder(state, { folderId, name }) {
-  
+
   const folder = state.folders[folderId];
 
   const updated = {
@@ -399,17 +385,25 @@ export function renameFolder(state, { folderId, name }) {
   };
 }
 
+
+export function normalizeImportedState(data){
+
+  return {
+    folders:data.folders || {},
+    files:data.files || {},
+    navigation:{
+      currentFolderId:null,
+      activeItem:null,
+      lastVisitedChild:null
+    },
+    clipboard:null
+  };
+}
+
+
 // replace state on import if more than 1 folders from root( parentID:null) exists
 export function replaceState(data) {
-  return {
-    folders: data.folders || {},
-    files: data.files || {},
-    navigation: {
-      currentFolderId: null,
-      activeItem: null
-    },
-    ui: {}
-  };
+  return normalizeImportedState(data);
 }
 
 // table format paste
@@ -425,6 +419,61 @@ export function appendBlock(state, { fileId, block }) {
         contentBlocks: [...file.contentBlocks, block]
       }
     }
+  };
+}
+
+export function cutItem(state, { id, type }) {
+  return {
+    ...state,
+    clipboard: {
+      type: "cut",
+      item: { id, type }
+    }
+  }
+}
+
+export function moveItem(state, { id, type, targetFolderId }) {
+
+  const { folders, files } = state;
+
+  const nextOrder = getNextListPosition(state, targetFolderId);
+  // log(folders);
+
+  if (type === "file") {
+    const file = files[id];
+    return {
+      ...state,
+      files: {
+        ...state.files,
+        [id]: {
+          ...file,
+          folderId: targetFolderId,
+          orderIndex: nextOrder
+        }
+      }
+    };
+  }
+
+  if (type === "folder") {
+    const folder = folders[id];
+    return {
+      ...state,
+      folders: {
+        ...state.folders,
+        [id]: {
+          ...folder,
+          parentId: targetFolderId,
+          orderIndex: nextOrder
+        }
+      }
+    };
+  }
+}
+
+export function clearClipboard(state){
+  return {
+    ...state,
+    clipboard: null
   };
 }
 

@@ -16,7 +16,7 @@
 import { dispatch } from "./app.js";
 import { log } from "./debug.js";
 import { openModal } from "./modal.js";
-import { normalizeImportData } from "./import.js";
+import { normalizeImportedState } from "./state.js  ";
 
 
 /**
@@ -26,7 +26,7 @@ import { normalizeImportData } from "./import.js";
  */
 export function initUIEvents() {
   document.addEventListener("click", onClick);
-  document.addEventListener("keydown", onKeyDown);
+  // document.addEventListener("keydown", onKeyDown);
   document.addEventListener("paste", handlePaste);
   document.getElementById("import-input").addEventListener("change", handleImportFile);
 }
@@ -45,6 +45,11 @@ function onClick(event) {
       const type = item.dataset.type;
       const id = item.dataset.id;
       const action = actionEl.dataset.action;
+
+      dispatch({
+        type:"SET_ACTIVE_ITEM",
+        payload:{ id, type}
+      });
 
       switch (action) {
         case "delete":
@@ -65,6 +70,17 @@ function onClick(event) {
         case "rename":
           dispatch({
             type: "OPEN_RENAME_MODAL",
+            payload: {
+              id: id,
+              type: type
+            }
+          });
+          break;
+
+          
+        case "cut":
+          dispatch({
+            type: "CUT_ITEM",
             payload: {
               id: id,
               type: type
@@ -165,6 +181,12 @@ function onClick(event) {
     return;
   }
 
+  if (target.id === "action-paste") {
+    dispatch({ type: "PASTE_ITEM" });
+    return;
+  }
+
+
   if (target.id === "action-export-all") {
     dispatch({ type: "EXPORT_ALL" });
     return;
@@ -176,32 +198,6 @@ function onClick(event) {
 /* =========================
    Keyboard Handling
 ========================= */
-
-function onKeyDown(event) {
-  if (event.key !== "Enter") return;
-
-  dispatch({
-    type: "ACTIVATE_ACTIVE_ITEM"
-  });
-
-}
-
-/* =========================
-   double click
-========================= */
-
-// function ondblClick(event) {
-
-//   const item = event.target.closest(".item-label")
-
-//   if (item) {
-
-//     dispatch({
-//       type: "OPEN_ACTIVE_ITEM"
-//     });
-//   }
-
-// }
 
 
 /* =========================
@@ -225,15 +221,12 @@ function handleImportFile(event) {
 
   reader.onload = () => {
     const raw = JSON.parse(reader.result);
-    const data = normalizeImportData(raw);
 
     dispatch({
       type: "IMPORT_DATA",
-      payload: data
+      payload: raw
     });
   };
 
   reader.readAsText(file);
-
-  event.target.value = ""; // allow re-import same file
 }
